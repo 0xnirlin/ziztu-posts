@@ -198,12 +198,12 @@
   }
 
   // ---------------------------------------------------------------- filtering
-  const ACCT_NAME = { ig: "getziztu", rick: "@rickmortyai", fb: "Facebook", insta: "Instagram" };
+  const ACCT_NAME = { ig: "getziztu", curb: "CurbScale", fb: "Facebook", insta: "Instagram" };
   const acctName = (a) => ACCT_NAME[a] || a;
-  const primaryAcct = (p) => (p.accounts.includes("rick") ? "rick" : p.accounts.includes("ig") ? "ig" : p.accounts[0]);
+  const primaryAcct = (p) => (p.accounts.includes("curb") ? "curb" : p.accounts.includes("ig") ? "ig" : p.accounts[0]);
   const acctHTML = (p) => p.accounts.map((a) => `<span class="acct"><i class="dot ${esc(a)}"></i>${esc(acctName(a))}</span>`).join("");
   const statusOn = () => S.status !== "all" && (S.view !== "today" || !!S.q);
-  const inSel = (p) => S.acct === "all" || (S.acct === "insta" ? p.accounts.some((a) => a === "ig" || a === "rick") : p.accounts.includes(S.acct));
+  const inSel = (p) => S.acct === "all" || (S.acct === "insta" ? p.accounts.some((a) => a === "ig" || a === "curb") : p.accounts.includes(S.acct));
   function matches(p, { status = true } = {}) {
     if (!inSel(p)) return false;
     if (status && statusOn() && statusGroup(statusOf(p)) !== S.status) return false;
@@ -301,10 +301,10 @@
     const inAcct = inSel;
     const counts = {};
     for (const p of all) if (inAcct(p)) { const g = statusGroup(statusOf(p)); counts[g] = (counts[g] || 0) + 1; }
-    const accts = [["all", "All"], ["insta", "Instagram"], ["fb", "Facebook"], ["ig", "getziztu"], ["rick", "@rickmortyai"]];
+    const accts = [["all", "All"], ["insta", "Instagram"], ["fb", "Facebook"], ["ig", "getziztu"], ["curb", "CurbScale"]];
     const el = $("#chips");
     el.innerHTML =
-      accts.map(([k, l]) => `<button class="chip ${S.acct === k ? "on" : ""}" data-a="${k}" aria-pressed="${S.acct === k}">${k === "all" ? "" : k === "insta" ? `<i class="dot ig"></i><i class="dot rick dot2"></i>` : `<i class="dot ${k}"></i>`}${l}</button>`).join("") +
+      accts.map(([k, l]) => `<button class="chip ${S.acct === k ? "on" : ""}" data-a="${k}" aria-pressed="${S.acct === k}">${k === "all" ? "" : k === "insta" ? `<i class="dot ig"></i><i class="dot curb dot2"></i>` : `<i class="dot ${k}"></i>`}${l}</button>`).join("") +
       (S.view === "today" && !S.q ? "" : `<span class="chip-sep" aria-hidden="true"></span>` +
       STATUS_CHIPS.map(([k, l]) => `<button class="chip ${S.status === k ? "on" : ""}" data-s="${k}" aria-pressed="${S.status === k}">${l}<span class="ct num">${counts[k] || 0}</span></button>`).join(""));
     const on = $(".chip.on[data-s]", el);
@@ -732,7 +732,7 @@
     lastFocus = document.activeElement;
     const st = statusOf(p);
     const ms = t(p);
-    const isFB = !p.accounts.includes("ig") && !p.accounts.includes("rick");
+    const isFB = !p.accounts.includes("ig") && !p.accounts.includes("curb");
     const auto = p.status === "scheduled"; // goes out from a scheduler, nothing to post by hand
     const from = primaryAcct(p);
     const tagCount = (p.hashtags || "").split(/\s+/).filter((x) => x.startsWith("#")).length;
@@ -741,7 +741,7 @@
     const tips = [];
     if (!live) {
       if (p.trial) tips.push(["hl", I.flask, "Post as a <b>Trial reel</b>: turn Trial on before you share."]);
-      if (p.accounts.includes("rick")) tips.push(["", I.ig, "Switch to <b>@rickmortyai</b> in Instagram first."]);
+      if (p.accounts.includes("curb")) tips.push(["", I.ig, "Switch to <b>@curbscale</b> in Instagram first."]);
       if (p.music) tips.push(["", I.music, `<b>Music:</b> ${esc(p.music)}`]);
     }
     const notes = [];
@@ -1711,7 +1711,7 @@
     // a new build's worker takes over at once (skipWaiting + claim): offer a reload so the new screens show
     const hadWorker = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadWorker && DATA) toast("A new version is ready", { label: "Reload", fn: () => location.reload() }); });
-    navigator.serviceWorker.register("sw.js?v=49aa3b8903").catch(() => {});
+    navigator.serviceWorker.register("sw.js?v=e272278085").catch(() => {});
   }
   start();
 })();
