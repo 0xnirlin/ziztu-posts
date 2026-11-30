@@ -110,12 +110,13 @@
 
   // ---------------------------------------------------------------- state
   let DATA = null, POSTERS = {}, postersReady = false, lastFetch = 0;
-  const VIEWS = ["today", "agenda", "calendar"];
+  const VIEWS = ["today", "agenda", "made", "calendar"];
   const FVIEWS = ["week", "library", "sent"];
   const S = {
     cal: LS.get("zc.cal") === "formats" ? "formats" : "posts", // two calendars: Posts (default) and Formats, the last one used opens
     view: VIEWS.includes(LS.get("zc.view")) ? LS.get("zc.view") : "today",
     fview: FVIEWS.includes(LS.get("zc.fview")) ? LS.get("zc.fview") : "week",
+    madeOrder: LS.get("zc.madeOrder", "desc") === "asc" ? "asc" : "desc",
     niche: "all",
     acct: "all", status: "all", q: "", // filters last for this visit only, so a fresh open always shows everything
     calMode: LS.get("zc.calMode", "month") === "week" ? "week" : "month",
@@ -258,10 +259,10 @@
     measureTop();
   }
   const TABS = {
-    posts: [["today", I.today, "Today"], ["agenda", I.list, "Agenda"], ["calendar", I.cal, "Calendar"]],
+    posts: [["today", I.today, "Today"], ["agenda", I.list, "Agenda"], ["made", I.film, "Made"], ["calendar", I.cal, "Calendar"]],
     formats: [["week", I.spark, "This week"], ["library", I.grid, "Library"], ["sent", I.send, "Sent"]],
   };
-  const TITLES = { today: "Today", agenda: "Agenda", calendar: "Calendar", week: "This week", library: "Library", sent: "Sent" };
+  const TITLES = { today: "Today", agenda: "Agenda", made: "Made by date", calendar: "Calendar", week: "This week", library: "Library", sent: "Sent" };
   const curView = () => (S.cal === "formats" ? S.fview : S.view);
   let tabsFor = "";
   function renderTabs() {
@@ -370,6 +371,7 @@
     if (S.q) renderSearch(m);
     else if (S.view === "today") renderToday(m);
     else if (S.view === "agenda") renderAgenda(m);
+    else if (S.view === "made") renderMade(m);
     else renderCalendar(m);
     sig = statusSig();
   }
@@ -377,7 +379,7 @@
 
   function onMainClick(e) {
     if (S.cal === "formats") { onFormatsClick(e); return; }
-    const el = e.target.closest("[data-done],[data-id],[data-fold],[data-go],[data-clear],[data-clearq],[data-doneall]");
+    const el = e.target.closest("[data-done],[data-id],[data-fold],[data-go],[data-clear],[data-clearq],[data-doneall],[data-mord]");
     if (!el || !$("#main").contains(el)) return;
     if (el.dataset.done) { tickOff(el, el.dataset.done); return; }
     if (el.dataset.id) { openPost(el.dataset.id); return; }
@@ -385,7 +387,8 @@
     if (el.dataset.go) { S.status = el.dataset.go; setView("agenda"); return; }
     if (el.dataset.clear !== undefined) { S.acct = "all"; S.status = "all"; render(); $("#chips").scrollLeft = 0; return; }
     if (el.dataset.clearq !== undefined) { toggleSearch(false); return; }
-    if (el.dataset.doneall !== undefined) { markMany(el.dataset.doneall.split(" ")); }
+    if (el.dataset.doneall !== undefined) { markMany(el.dataset.doneall.split(" ")); return; }
+    if (el.dataset.mord) { S.madeOrder = el.dataset.mord === "asc" ? "asc" : "desc"; LS.set("zc.madeOrder", S.madeOrder); render(); return; }
   }
   function tickOff(btn, id) {
     const p = DATA.posts.find((x) => x.id === id); if (!p) return;
@@ -497,6 +500,68 @@
     const shown = S.open.past ? posts : posts.filter((p) => !gone(p));
     if (nGone) h += `<button class="fold top ${S.open.past ? "on" : ""}" data-fold="past" aria-expanded="${!!S.open.past}"><span>${S.open.past ? "Hide" : "Show"} ${nGone} already posted</span>${I.chev}</button>`;
     h += shown.length ? grouped(shown) : `<div class="empty sm">Everything here is posted.</div>`;
+    m.innerHTML = h;
+  }
+  function madeRaw(p) { return (p.made || p.added || "").trim(); }
+  function madeDayKey(p) { const s = madeRaw(p); return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : "~"; }
+  function madeMs(p) {
+    const s = madeRaw(p);
+    if (!/^\d{4}-\d{2}-\d{2}/.test(s)) return null;
+    const iso = s.length >= 16 ? s.slice(0, 16).replace(" ", "T") + ":00+05:00" : s.slice(0, 10) + "T00:00:00+05:00";
+    const ms = Date.parse(iso);
+    return Number.isFinite(ms) ? ms : null;
+  }
+  function rowMadeHTML(p) {
+    const st = statusOf(p);
+    const open = isOpen(st);
+    const raw = madeRaw(p);
+    const hm = raw.length >= 16 && raw.slice(11, 16) !== "00:00" ? raw.slice(11, 16) : "";
+    const sched = p.at ? `<span class="sched-tag">sched ${esc(monthDay(t(p)))} ${esc(timeIn(t(p), TZ_PK))}</span>` : "";
+    const sub = `<div class="sub">${acctHTML(p)}${hm ? `<span class="tm"><b>${esc(hm)}</b> PKT</span>` : ""}${p.series ? `<span>${esc(p.series)}</span>` : ""}${sched}</div>`;
+    return `<div class="row ${st === "posted" ? "done" : ""} ${open ? "open" : ""}">
+      <button class="row-main" data-id="${esc(p.id)}">
+        <div class="poster ${posterCls(p)}" ${posterStyle(p)}></div>
+        <div class="mid"><div class="t">${esc(p.title)}</div>${sub}</div>
+        ${pillHTML(p, st)}
+      </button>
+      ${open ? `<button class="tick ${st === "overdue" ? (dueNow(p) ? "due" : "late") : ""}" data-done="${esc(p.id)}" aria-label="Mark “${esc(p.title)}” as posted"><i>${I.check}</i></button>` : ""}
+    </div>`;
+  }
+  function renderMade(m) {
+    const posts = visible();
+    let h = filterNote();
+    if (!posts.length) { m.innerHTML = h + emptyFilter(); return; }
+    const asc = S.madeOrder === "asc";
+    const groups = new Map();
+    for (const p of posts) {
+      const k = madeDayKey(p);
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(p);
+    }
+    const keys = Array.from(groups.keys()).sort((a, b) => {
+      if (a === "~") return 1;
+      if (b === "~") return -1;
+      return asc ? a.localeCompare(b) : b.localeCompare(a);
+    });
+    const knownDays = keys.filter((k) => k !== "~").length;
+    h += `<div class="made-bar">
+      <div class="made-meta"><b>${posts.length}</b> reel${posts.length === 1 ? "" : "s"} · ${knownDays} day${knownDays === 1 ? "" : "s"} made</div>
+      <div class="seg sm" role="tablist" aria-label="Sort made date">
+        <button role="tab" data-mord="desc" class="${!asc ? "on" : ""}" aria-selected="${!asc}">Newest</button>
+        <button role="tab" data-mord="asc" class="${asc ? "on" : ""}" aria-selected="${asc}">Oldest</button>
+      </div>
+    </div>`;
+    const tk = todayKey();
+    for (const k of keys) {
+      const l = groups.get(k).slice().sort((a, b) => {
+        const ma = madeMs(a) ?? 0, mb = madeMs(b) ?? 0;
+        return asc ? ma - mb || a.title.localeCompare(b.title) : mb - ma || a.title.localeCompare(b.title);
+      });
+      h += k === "~"
+        ? `<div class="day-h" id="made-unknown"><b>Date unknown</b><span>created date not recorded</span><span class="n">${l.length}</span></div>`
+        : `<div class="day-h ${k === tk ? "today" : ""}" id="made-${k}"><b>${esc(relDay(k))}</b><span>made ${esc(monthDay(keyToDate(k)))}</span><span class="n">${l.length}</span></div>`;
+      h += `<div class="list">${l.map(rowMadeHTML).join("")}</div>`;
+    }
     m.innerHTML = h;
   }
   function renderSearch(m) {
@@ -1646,7 +1711,7 @@
     // a new build's worker takes over at once (skipWaiting + claim): offer a reload so the new screens show
     const hadWorker = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadWorker && DATA) toast("A new version is ready", { label: "Reload", fn: () => location.reload() }); });
-    navigator.serviceWorker.register("sw.js?v=e61c2b0d56").catch(() => {});
+    navigator.serviceWorker.register("sw.js?v=ce2723aded").catch(() => {});
   }
   start();
 })();

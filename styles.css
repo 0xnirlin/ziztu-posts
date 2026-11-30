@@ -533,3 +533,11 @@ dialog.inst li { margin: 4px 0; }
 .inst-share { display: inline-flex; vertical-align: -4px; color: var(--accent-ink); }
 .inst-share svg { width: 20px; height: 20px; }
 dialog.inst p { margin: 0 0 16px; color: var(--muted); font-size: 14px; line-height: 1.4; }
+
+/* ---------- made-by-date view ---------- */
+.made-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 4px; padding: 6px 2px; }
+.made-meta { font-size: 13px; color: var(--muted); font-weight: 500; }
+.made-meta b { color: var(--ink); font-weight: 700; }
+.seg.sm { padding: 2px; border-radius: 10px; }
+.seg.sm button { height: 28px; padding: 0 10px; font-size: 12px; border-radius: 8px; }
+.sched-tag { font-size: 11px; font-weight: 600; color: var(--muted); background: var(--bg-2); border: 1px solid var(--line); padding: 1px 6px; border-radius: 6px; white-space: nowrap; }
