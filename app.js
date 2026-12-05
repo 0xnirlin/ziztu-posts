@@ -1711,7 +1711,7 @@
     // a new build's worker takes over at once (skipWaiting + claim): offer a reload so the new screens show
     const hadWorker = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadWorker && DATA) toast("A new version is ready", { label: "Reload", fn: () => location.reload() }); });
-    navigator.serviceWorker.register("sw.js?v=0a31287f40").catch(() => {});
+    navigator.serviceWorker.register("sw.js?v=0db1b3c0c6").catch(() => {});
   }
   start();
 })();
